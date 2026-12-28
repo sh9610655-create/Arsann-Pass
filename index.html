@@ -18,7 +18,11 @@
   }
   header h1 { margin: 0; font-size: 16px; font-weight: 800; }
   header small { display: block; font-size: 11px; color: var(--muted); }
-  #liveDate { color: #60a5fa; font-weight: 700; margin-top: 2px; direction: rtl; }
+  .live-date-bar {
+    background: #0f172a; border-bottom: 1px solid var(--border); text-align: center;
+    padding: 9px 12px; color: #93c5fd; font-size: 15px; font-weight: 800;
+  }
+  #liveDate { direction: rtl; }
   .badge-role { font-size: 11px; padding: 4px 10px; border-radius: 999px; background: #1e293b; border: 1px solid var(--border); white-space: nowrap; }
   .badge-role.admin { background: rgba(139,92,246,0.2); color: #c4b5fd; border-color: var(--purple); }
   .badge-role.staff { background: rgba(16,185,129,0.2); color: #34d399; border-color: var(--success); }
@@ -69,13 +73,14 @@
   <div>
     <h1>تصاريح المواقف - برج الساعة</h1>
     <small>البحث المباشر للجميع • الإدارة برمز PIN</small>
-    <small id="liveDate" aria-live="polite"></small>
   </div>
   <div style="display:flex; align-items:center; gap:6px;">
     <span id="roleBadge" class="badge-role">وضع البحث فقط</span>
     <button id="authBtn" class="btn btn-outline btn-sm" type="button" onclick="handleAuthClick()">دخول</button>
   </div>
 </header>
+
+<div class="live-date-bar"><span id="liveDate" aria-live="polite">جاري تحميل التاريخ والوقت...</span></div>
 
 <div class="container">
   <div class="tabs">
@@ -226,6 +231,18 @@
   let logs = JSON.parse(localStorage.getItem('permits_logs_v4') || '[]');
   let currentUser = null, activeFilter = 'all';
 
+  function formatSaudiDate(date) {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Riyadh',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).formatToParts(date);
+    const value = {};
+    parts.forEach(part => { if (part.type !== 'literal') value[part.type] = part.value; });
+    return `${value.year}-${value.month}-${value.day}`;
+  }
+
   function saveState() {
     localStorage.setItem('permits_staff_v4', JSON.stringify(staffList));
     localStorage.setItem('permits_db_v4', JSON.stringify(permits));
@@ -240,11 +257,17 @@
   }
   function isExpired(exp) {
     if (!exp || exp === 'open') return false;
-    return exp < new Date().toISOString().split('T')[0];
+    return exp < formatSaudiDate(new Date());
   }
   function formatNow() {
     const d = new Date();
-    return d.toISOString().split('T')[0] + ' ' + d.toTimeString().slice(0, 5);
+    const time = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Riyadh',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23'
+    }).format(d);
+    return formatSaudiDate(d) + ' ' + time;
   }
   function addLog(action, plate, details) {
     logs.unshift({ time: formatNow(), user: currentUser ? currentUser.name : 'مجهول', action, plate, details });
@@ -272,8 +295,9 @@
     const t = document.getElementById('durationType').value;
     if (t === 'open') return 'open';
     if (t === 'custom') return document.getElementById('customExpiry').value || 'open';
-    const d = new Date(); d.setDate(d.getDate() + parseInt(t, 10));
-    return d.toISOString().split('T')[0];
+    const date = new Date(formatSaudiDate(new Date()) + 'T12:00:00');
+    date.setDate(date.getDate() + parseInt(t, 10));
+    return formatSaudiDate(date);
   }
   function addPermit() {
     const num = document.getElementById('plateNum').value.trim();
@@ -317,8 +341,9 @@
   function closeEditModal() { document.getElementById('editModal').classList.add('hidden'); }
   function quickExtend(days) {
     const cur = document.getElementById('editExpiry').value;
-    const d = cur ? new Date(cur) : new Date(); d.setDate(d.getDate() + days);
-    document.getElementById('editExpiry').value = d.toISOString().split('T')[0];
+    const d = cur ? new Date(cur + 'T12:00:00') : new Date(formatSaudiDate(new Date()) + 'T12:00:00');
+    d.setDate(d.getDate() + days);
+    document.getElementById('editExpiry').value = formatSaudiDate(d);
   }
   function saveEditPermit() {
     const p = permits.find(x => x.id === Number(document.getElementById('editPermitId').value)); if (!p) return;
@@ -419,12 +444,14 @@
   function updateLiveDateTime() {
     const now = new Date();
     const date = new Intl.DateTimeFormat('ar-SA-u-ca-gregory', {
+      timeZone: 'Asia/Riyadh',
       weekday: 'long',
       year: 'numeric',
       month: 'long',
       day: 'numeric'
     }).format(now);
     const time = new Intl.DateTimeFormat('ar-SA', {
+      timeZone: 'Asia/Riyadh',
       hour: '2-digit',
       minute: '2-digit',
       second: '2-digit',
