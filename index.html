@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>نظام تصاريح المواقف - برج الساعة</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --card: #131c31;
+    --card-hover: #192540;
+    --border: #263352;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --primary: #3b82f6;
+    --primary-hover: #2563eb;
+    --success: #10b981;
+    --danger: #ef4444;
+    --warning: #f59e0b;
+    --purple: #8b5cf6;
+  }
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 60px; line-height: 1.5; }
+  header {
+    background: rgba(19, 28, 49, 0.95);
+    backdrop-filter: blur(10px);
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    gap: 10px;
+  }
+  header h1 { margin: 0; font-size: 17px; color: #fff; font-weight: 800; }
+  header small { display: block; font-size: 11px; color: var(--muted); font-weight: 400; }
+  .badge-role {
+    font-size: 11px; padding: 4px 10px; border-radius: 999px;
+    background: #1e293b; color: #cbd5e1; border: 1px solid var(--border); white-space: nowrap;
+  }
+  .badge-role.admin { background: rgba(139,92,246,0.18); color: #c4b5fd; border-color: var(--purple); }
+  .badge-role.staff { background: rgba(16,185,129,0.18); color: #34d399; border-color: var(--success); }
+  .container { max-width: 920px; margin: 0 auto; padding: 14px; }
+  .btn {
+    border: none; border-radius: 10px; padding: 10px 14px; font-size: 14px; font-weight: 700;
+    cursor: pointer; transition: 0.15s; color: #fff; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn-primary { background: var(--primary); }
+  .btn-success { background: var(--success); }
+  .btn-danger { background: var(--danger); }
+  .btn-warning { background: var(--warning); color: #0f172a; }
+  .btn-purple { background: var(--purple); }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 14px; overflow-x: auto; padding-bottom: 4px; }
+  .tab {
+    flex: 1; min-width: 105px; text-align: center; padding: 10px 8px; border-radius: 12px;
+    background: var(--card); border: 1px solid var(--border); color: var(--muted);
+    cursor: pointer; font-weight: 700; font-size: 13px; white-space: nowrap;
+  }
+  .tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .search-box {
+    width: 100%; padding: 14px 16px; font-size: 17px; border-radius: 14px;
+    border: 2px solid var(--border); background: var(--card); color: #fff; outline: none; margin-bottom: 10px;
+  }
+  .search-box:focus { border-color: var(--primary); }
+  .filter-pills { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .pill {
+    padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    background: var(--card); border: 1px solid var(--border); color: var(--muted); cursor: pointer;
+  }
+  .pill.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+  .stat-box { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px; text-align: center; }
+  .stat-box .num { font-size: 20px; font-weight: 800; color: #fff; }
+  .stat-box .lbl { font-size: 11px; color: var(--muted); }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 14px; margin-bottom: 10px;
+  }
+  .card.active-permit { border-right: 5px solid var(--success); }
+  .card.expired-permit { border-right: 5px solid var(--danger); opacity: 0.85; }
+  .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; flex-wrap: wrap; }
+  .plate-box {
+    background: #ffffff; color: #000000; padding: 6px 14px; border-radius: 8px;
+    border: 2px solid #000; font-weight: 900; font-size: 18px; letter-spacing: 1px;
+    display: inline-flex; align-items: center; gap: 10px; direction: ltr;
+  }
+  .status-badge { font-size: 12px; padding: 4px 10px; border-radius: 8px; font-weight: 800; }
+  .status-ok { background: rgba(16,185,129,0.18); color: #34d399; }
+  .status-exp { background: rgba(239,68,68,0.18); color: #f87171; }
+  .service-note {
+    background: rgba(59,130,246,0.12); border: 1px solid rgba(59,130,246,0.3);
+    padding: 8px 12px; border-radius: 10px; font-size: 13px; color: #93c5fd; margin: 8px 0;
+  }
+  .meta { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+  .form-group { margin-bottom: 12px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+  input, select, textarea {
+    width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--border);
+    background: #0b1120; color: #fff; font-size: 14px; outline: none;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--primary); }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .hidden { display: none !important; }
+  .log-item, .staff-item {
+    border-bottom: 1px solid var(--border); padding: 10px 0; font-size: 13px;
+    display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
+  .log-item:last-child, .staff-item:last-child { border-bottom: none; }
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.78); display: flex;
+    align-items: center; justify-content: center; z-index: 200; padding: 16px;
+  }
+  .modal {
+    background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+    padding: 20px; width: 100%; max-width: 380px;
+  }
+  .toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: #10b981; color: #052e16; padding: 10px 18px; border-radius: 999px;
+    font-weight: 800; font-size: 13px; z-index: 300; box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+  }
+  @media (max-width: 480px) {
+    .grid-2 { grid-template-columns: 1fr; }
+    .stats-row { grid-template-columns: repeat(3, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>تصاريح المواقف - برج الساعة</h1>
+    <small>البحث المباشر للجميع • الإدارة برمز PIN</small>
+  </div>
+  <div style="display:flex; align-items:center; gap:6px;">
+    <span id="roleBadge" class="badge-role">وضع البحث فقط</span>
+    <button id="authBtn" class="btn btn-outline btn-sm" onclick="handleAuthClick()">دخول</button>
+  </div>
+</header>
+
+<div class="container">
+  <div class="tabs">
+    <div class="tab active" data-tab="search" onclick="switchTab('search')">🔍 البحث</div>
+    <div class="tab hidden" id="tabAdd" data-tab="add" onclick="switchTab('add')">➕ إضافة تصريح</div>
+    <div class="tab hidden" id="tabLogs" data-tab="logs" onclick="switchTab('logs')">📋 سجل العمليات</div>
+    <div class="tab hidden" id="tabStaff" data-tab="staff" onclick="switchTab('staff')">👥 إدارة المشرفين</div>
+  </div>
+
+  <!-- 1. واجهة البحث -->
+  <section id="view-search">
+    <div class="stats-row">
+      <div class="stat-box"><div class="num" id="statTotal">0</div><div class="lbl">إجمالي التصاريح</div></div>
+      <div class="stat-box"><div class="num" id="statActive" style="color:var(--success)">0</div><div class="lbl">ساري الآن</div></div>
+      <div class="stat-box"><div class="num" id="statExpired" style="color:var(--danger)">0</div><div class="lbl">منتهي</div></div>
+    </div>
+
+    <input type="text" id="searchInput" class="search-box" placeholder="ابحث برقم اللوحة أو الحروف (مثال: 4651 أو انص أو KUA)..." oninput="renderPermits()">
+
+    <div class="filter-pills">
+      <div class="pill active" onclick="setFilter('all', this)">الكل</div>
+      <div class="pill" onclick="setFilter('دروب أوف', this)">دروب أوف</div>
+      <div class="pill" onclick="setFilter('سيارات خاصة', this)">سيارات خاصة</div>
+      <div class="pill" onclick="setFilter('واتساب', this)">تصاريح الواتساب</div>
+      <div class="pill" onclick="setFilter('expired', this)">المنتهية فقط</div>
+    </div>
+
+    <div id="resultsCount" style="font-size:12px; color:var(--muted); margin-bottom:8px;"></div>
+    <div id="permitsList"></div>
+  </section>
+
+  <!-- 2. واجهة الإضافة -->
+  <section id="view-add" class="hidden">
+    <div class="card">
+      <h3 style="margin-top:0; font-size:16px;">إضافة تصريح جديد</h3>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label>القسم الرئيسي</label>
+          <select id="mainSection" onchange="updateSubCategories()">
+            <option value="دروب أوف">تصاريح الدروب أوف (Drop-off)</option>
+            <option value="سيارات خاصة">السيارات الخاصة (الموظفين والإدارة)</option>
+            <option value="واتساب">تصاريح وتعميمات الواتساب</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>الفئة / الجهة</label>
+          <select id="subCategory"></select>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label>أرقام اللوحة</label>
+          <input type="text" id="plateNum" placeholder="مثال: 4651" inputmode="numeric">
+        </div>
+        <div class="form-group">
+          <label>حروف اللوحة</label>
+          <input type="text" id="plateLetters" placeholder="مثال: انص أو KUA">
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label>مدة التصريح</label>
+          <select id="durationType" onchange="toggleCustomDate()">
+            <option value="open">إلى إشعار آخر</option>
+            <option value="1">يوم واحد</option>
+            <option value="2">يومان</option>
+            <option value="7">أسبوع</option>
+            <option value="30">شهر</option>
+            <option value="custom">تاريخ انتهاء مخصص</option>
+          </select>
+        </div>
+        <div class="form-group hidden" id="customDateWrap">
+          <label>تاريخ الانتهاء</label>
+          <input type="date" id="customExpiry">
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label>المرسِل (لتصاريح الواتساب)</label>
+          <select id="senderName">
+            <option value="—">غير محدد</option>
+            <option value="عبد الحكيم">عبد الحكيم</option>
+            <option value="موسى نبيل">موسى نبيل</option>
+            <option value="آخر">آخر</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>ملاحظة / اسم الموظف (اختياري)</label>
+          <input type="text" id="notesInput" placeholder="مثال: رقم الغرفة أو اسم الموظف">
+        </div>
+      </div>
+
+      <button class="btn btn-success" style="width:100%; padding:12px; font-size:15px;" onclick="addPermit()">حفظ التصريح</button>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0; font-size:16px;">إضافة جماعية سريعة (لصق من إكسل)</h3>
+      <p style="font-size:12px; color:var(--muted); margin-top:0;">ضع كل لوحة في سطر جديد بنفس القسم والفئة المختارين أعلاه. مثال: <code>4651 انص</code> أو <code>8268 KUA</code></p>
+      <textarea id="bulkInput" rows="4" placeholder="8268 KUA&#10;1248 XTA&#10;4651 انص"></textarea>
+      <button class="btn btn-primary" style="width:100%; margin-top:10px;" onclick="bulkAdd()">استيراد اللوحات دفعة واحدة</button>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0; font-size:16px;">نسخة احتياطية وتصدير</h3>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn btn-outline btn-sm" onclick="exportCSV()">📥 تصدير CSV (إكسل)</button>
+        <button class="btn btn-outline btn-sm" onclick="exportJSON()">💾 حفظ نسخة JSON</button>
+        <label class="btn btn-outline btn-sm" style="margin:0;">
+          📤 استيراد JSON
+          <input type="file" accept=".json" style="display:none" onchange="importJSON(event)">
+        </label>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. سجل العمليات -->
+  <section id="view-logs" class="hidden">
+    <div class="card">
+      <h3 style="margin-top:0; font-size:16px;">سجل الإضافات والتعديلات والحذف</h3>
+      <div id="logsList"></div>
+    </div>
+  </section>
+
+  <!-- 4. إدارة المشرفين (للمدير فقط) -->
+  <section id="view-staff" class="hidden">
+    <div class="card">
+      <h3 style="margin-top:0; font-size:16px;">إضافة مشرف جديد</h3>
+      <div class="grid-2">
+        <div class="form-group">
+          <label>اسم المشرف</label>
+          <input type="text" id="newStaffName" placeholder="مثال: عزام الحسني">
+        </div>
+        <div class="form-group">
+          <label>الرمز السري (PIN)</label>
+          <input type="text" id="newStaffPin" placeholder="مثال: 4444" inputmode="numeric" maxlength="8">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>الصلاحية</label>
+        <select id="newStaffRole">
+          <option value="staff">مشرف (بحث + إضافة + تعديل + حذف + سجل)</option>
+          <option value="admin">مدير نظام (كامل الصلاحيات + إدارة المشرفين)</option>
+        </select>
+      </div>
+      <button class="btn btn-purple" style="width:100%;" onclick="addStaff()">➕ إضافة المشرف</button>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0; font-size:16px;">المشرفون الحاليون</h3>
+      <div id="staffList"></div>
+    </div>
+  </section>
+</div>
+
+<!-- نافذة تسجيل الدخول -->
+<div id="loginModal" class="modal-backdrop hidden">
+  <div class="modal">
+    <h3 style="margin-top:0;">دخول المشرفين</h3>
+    <p style="font-size:13px; color:var(--muted);">أدخل الرمز السري (PIN) الخاص بك:</p>
+    <input type="password" id="pinInput" placeholder="••••" inputmode="numeric" style="text-align:center; font-size:22px; letter-spacing:6px; margin-bottom:12px;" maxlength="8" onkeydown="if(event.key==='Enter') verifyPin()">
+    <div style="display:flex; gap:8px;">
+      <button class="btn btn-primary" style="flex:1;" onclick="verifyPin()">دخول</button>
+      <button class="btn btn-outline" onclick="closeLoginModal()">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<!-- نافذة تعديل/تمديد التصريح -->
+<div id="editModal" class="modal-backdrop hidden">
+  <div class="modal">
+    <h3 style="margin-top:0;">تعديل / تمديد تصريح</h3>
+    <input type="hidden" id="editPermitId">
+    <div class="form-group">
+      <label>تاريخ الانتهاء (اتركه فارغاً أو اختر «إلى إشعار آخر»)</label>
+      <input type="date" id="editExpiry">
+    </div>
+    <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px;">
+      <button class="btn btn-outline btn-sm" onclick="quickExtend(1)">+ يوم</button>
+      <button class="btn btn-outline btn-sm" onclick="quickExtend(2)">+ يومين</button>
+      <button class="btn btn-outline btn-sm" onclick="quickExtend(7)">+ أسبوع</button>
+      <button class="btn btn-outline btn-sm" onclick="quickExtend(30)">+ شهر</button>
+      <button class="btn btn-outline btn-sm" onclick="document.getElementById('editExpiry').value=''">إلى إشعار آخر</button>
+    </div>
+    <div class="form-group">
+      <label>ملاحظة</label>
+      <input type="text" id="editNote">
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button class="btn btn-success" style="flex:1;" onclick="saveEditPermit()">حفظ التعديل</button>
+      <button class="btn btn-outline" onclick="closeEditModal()">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script>
+  const DEFAULT_STAFF = [
+    { id: 1, name: 'أحمد محمد فال', pin: '1234', role: 'admin', active: true },
+    { id: 2, name: 'رامي العشبي', pin: '1111', role: 'staff', active: true },
+    { id: 3, name: 'أحمد السيد', pin: '2222', role: 'staff', active: true },
+    { id: 4, name: 'أحمد البيك', pin: '3333', role: 'staff', active: true }
+  ];
+
+  const CATEGORIES = {
+    'دروب أوف': [
+      { name: 'تحميل وتنزيل فقط (دينات / هايسات / حوض)', note: 'تحميل وتنزيل فقط بدون انتظار أو تذكرة' },
+      { name: 'تحميل وتنزيل تصاريح بدون تذاكر', note: 'دخول وخروج مباشر بالتصريح بدون إصدار تذكرة' },
+      { name: 'تحميل وتنزيل تذاكر (ساعتين مجانية)', note: 'يصدر له تذكرة - مجانية لمدة ساعتين' },
+      { name: 'تحميل وتنزيل المول (3 ساعات مجانية)', note: 'مجانية لمدة 3 ساعات - تبع المول' },
+      { name: 'كوستر 30 دقيقة', note: 'الحد الأقصى 30 دقيقة تحميل وتنزيل فقط' },
+      { name: 'سيارات خاصة (تحميل وتنزيل ساعتين)', note: 'مخصصة للتحميل والتنزيل لمدة ساعتين للسيارات الخاصة' }
+    ],
+    'سيارات خاصة': [
+      { name: 'موظفين سدنة', note: 'سيارة خاصة - موظف سدنة' },
+      { name: 'موظفين شركة البرج', note: 'سيارة خاصة - شركة البرج' },
+      { name: 'موظفين فندق بولمان زمزم', note: 'سيارة خاصة - بولمان زمزم' },
+      { name: 'Group Directors', note: 'سيارة خاصة - Group Directors' },
+      { name: 'موظفين فيرمونت', note: 'سيارة خاصة - فيرمونت' },
+      { name: 'موظفين رافلز', note: 'سيارة خاصة - رافلز' },
+      { name: 'موظفين سويس مكة', note: 'سيارة خاصة - سويس مكة' },
+      { name: 'موظفين سويس مقام', note: 'سيارة خاصة - سويس مقام' },
+      { name: 'Operation Team', note: 'سيارة خاصة - فريق العمليات' }
+    ],
+    'واتساب': [
+      { name: 'تصريح واتساب (إلى إشعار آخر)', note: 'تصريح مفتوح لحين إشعار آخر' },
+      { name: 'تصريح مجاني مؤقت (واتساب)', note: 'تصريح مجاني لفترة محددة حسب التعميم' }
+    ]
+  };
+
+  const INITIAL_PERMITS = [
+    { id: 1, num: '8268', letters: 'KUA', section: 'دروب أوف', category: 'تحميل وتنزيل المول (3 ساعات مجانية)', serviceNote: 'مجانية لمدة 3 ساعات - تبع المول', expiry: '2026-12-28', sender: '—', note: '', addedBy: 'أحمد محمد فال', createdAt: '2026-12-28 20:00' },
+    { id: 2, num: '4651', letters: 'انص', section: 'دروب أوف', category: 'تحميل وتنزيل المول (3 ساعات مجانية)', serviceNote: 'مجانية لمدة 3 ساعات - تبع المول', expiry: '2027-01-01', sender: '—', note: '', addedBy: 'أحمد محمد فال', createdAt: '2026-12-28 20:05' },
+    { id: 3, num: '8108', letters: 'LRB', section: 'دروب أوف', category: 'كوستر 30 دقيقة', serviceNote: 'الحد الأقصى 30 دقيقة تحميل وتنزيل فقط', expiry: '2027-01-05', sender: '—', note: '', addedBy: 'رامي العشبي', createdAt: '2026-12-28 20:10' },
+    { id: 4, num: '3057', letters: 'TA', section: 'دروب أوف', category: 'تحميل وتنزيل تذاكر (ساعتين مجانية)', serviceNote: 'يصدر له تذكرة - مجانية لمدة ساعتين', expiry: '2026-12-29', sender: '—', note: '', addedBy: 'أحمد محمد فال', createdAt: '2026-12-28 20:15' }
+  ];
+
+  let staffList = JSON.parse(localStorage.getItem('permits_staff_v4')) || DEFAULT_STAFF;
+  let permits = JSON.parse(localStorage.getItem('permits_db_v4')) || INITIAL_PERMITS;
+  let logs = JSON.parse(localStorage.getItem('permits_logs_v4')) || [];
+  let currentUser = null;
+  let activeFilter = 'all';
+
+  function saveState() {
+    localStorage.setItem('permits_staff_v4', JSON.stringify(staffList));
+    localStorage.setItem('permits_db_v4', JSON.stringify(permits));
+    localStorage.setItem('permits_logs_v4', JSON.stringify(logs));
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.remove('hidden');
+    setTimeout(() => t.classList.add('hidden'), 2400);
+  }
+
+  function normalizeText(str) {
+    return (str || '').toString().toLowerCase()
+      .replace(/\s+/g, '')
+      .replace(/[أإآ]/g, 'ا')
+      .replace(/ة/g, 'ه')
+      .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  }
+
+  function isExpired(expiry) {
+    if (!expiry || expiry === 'open') return false;
+    const today = new Date().toISOString().split('T')[0];
+    return expiry < today;
+  }
+
+  function formatNow() {
+    const d = new Date();
+    return d.toISOString().split('T')[0] + ' ' + d.toTimeString().slice(0, 5);
+  }
+
+  function addLog(action, plate, details) {
+    logs.unshift({
+      time: formatNow(),
+      user: currentUser ? currentUser.name : 'مجهول',
+      action,
+      plate,
+      details
+    });
+    saveState();
+    renderLogs();
+  }
+
+  function switchTab(tab) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    const target = document.querySelector(`.tab[data-tab="${tab}"]`);
+    if (target) target.classList.add('active');
+    ['search', 'add', 'logs', 'staff'].forEach(v => {
+      document.getElementById(`view-${v}`).classList.toggle('hidden', v !== tab);
+    });
+    if (tab === 'logs') renderLogs();
+    if (tab === 'staff') renderStaff();
+  }
+
+  function setFilter(filter, el) {
+    activeFilter = filter;
+    document.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+    el.classList.add('active');
+    renderPermits();
+  }
+
+  function updateSubCategories() {
+    const sec = document.getElementById('mainSection').value;
+    const select = document.getElementById('subCategory');
+    select.innerHTML = CATEGORIES[sec].map(c => `<option value="${c.name}" data-note="${c.note}">${c.name}</option>`).join('');
+  }
+
+  function toggleCustomDate() {
+    const val = document.getElementById('durationType').value;
+    document.getElementById('customDateWrap').classList.toggle('hidden', val !== 'custom');
+  }
+
+  function calcExpiry() {
+    const type = document.getElementById('durationType').value;
+    if (type === 'open') return 'open';
+    if (type === 'custom') return document.getElementById('customExpiry').value || 'open';
+    const d = new Date();
+    d.setDate(d.getDate() + parseInt(type, 10));
+    return d.toISOString().split('T')[0];
+  }
+
+  function addPermit() {
+    const num = document.getElementById('plateNum').value.trim();
+    const letters = document.getElementById('plateLetters').value.trim();
+    if (!num) return alert('الرجاء إدخال أرقام اللوحة');
+
+    const section = document.getElementById('mainSection').value;
+    const subSelect = document.getElementById('subCategory');
+    const category = subSelect.value;
+    const serviceNote = subSelect.options[subSelect.selectedIndex].dataset.note || '';
+    const expiry = calcExpiry();
+    const sender = document.getElementById('senderName').value;
+    const note = document.getElementById('notesInput').value.trim();
+
+    permits.unshift({
+      id: Date.now(), num, letters, section, category, serviceNote,
+      expiry, sender, note, addedBy: currentUser.name, createdAt: formatNow()
+    });
+    addLog('إضافة', `${letters} ${num}`.trim(), category);
+    saveState();
+
+    document.getElementById('plateNum').value = '';
+    document.getElementById('plateLetters').value = '';
+    document.getElementById('notesInput').value = '';
+    showToast('تم حفظ التصريح بنجاح');
+    renderPermits();
+  }
+
+  function bulkAdd() {
+    const text = document.getElementById('bulkInput').value.trim();
+    if (!text) return;
+    const section = document.getElementById('mainSection').value;
+    const subSelect = document.getElementById('subCategory');
+    const category = subSelect.value;
+    const serviceNote = subSelect.options[subSelect.selectedIndex].dataset.note || '';
+    const expiry = calcExpiry();
+    const sender = document.getElementById('senderName').value;
+
+    const lines = text.split('
+').map(l => l.trim()).filter(Boolean);
+    let count = 0;
+    lines.forEach(line => {
+      const parts = line.split(/\s+/);
+      const num = parts[0] || '';
+      const letters = parts.slice(1).join(' ') || '';
+      if (num) {
+        permits.unshift({
+          id: Date.now() + count, num, letters, section, category, serviceNote,
+          expiry, sender, note: 'استيراد جماعي', addedBy: currentUser.name, createdAt: formatNow()
+        });
+        count++;
+      }
+    });
+    addLog('استيراد جماعي', `${count} لوحة`, category);
+    saveState();
+    document.getElementById('bulkInput').value = '';
+    showToast(`تمت إضافة ${count} لوحة`);
+    renderPermits();
+  }
+
+  function openEditModal(id) {
+    const p = permits.find(x => x.id === id);
+    if (!p) return;
+    document.getElementById('editPermitId').value = id;
+    document.getElementById('editExpiry').value = p.expiry === 'open' ? '' : p.expiry;
+    document.getElementById('editNote').value = p.note || '';
+    document.getElementById('editModal').classList.remove('hidden');
+  }
+
+  function closeEditModal() {
+    document.getElementById('editModal').classList.add('hidden');
+  }
+
+  function quickExtend(days) {
+    const cur = document.getElementById('editExpiry').value;
+    const base = cur ? new Date(cur) : new Date();
+    base.setDate(base.getDate() + days);
+    document.getElementById('editExpiry').value = base.toISOString().split('T')[0];
+  }
+
+  function saveEditPermit() {
+    const id = Number(document.getElementById('editPermitId').value);
+    const p = permits.find(x => x.id === id);
+    if (!p) return;
+    const newExp = document.getElementById('editExpiry').value || 'open';
+    const newNote = document.getElementById('editNote').value.trim();
+    p.expiry = newExp;
+    p.note = newNote;
+    addLog('تعديل/تمديد', `${p.letters} ${p.num}`.trim(), newExp === 'open' ? 'إلى إشعار آخر' : `ينتهي ${newExp}`);
+    saveState();
+    closeEditModal();
+    showToast('تم تحديث التصريح');
+    renderPermits();
+  }
+
+  function deletePermit(id) {
+    const p = permits.find(x => x.id === id);
+    if (!p || !confirm(`هل تريد حذف تصريح اللوحة ${p.letters} ${p.num}؟`)) return;
+    permits = permits.filter(x => x.id !== id);
+    addLog('حذف', `${p.letters} ${p.num}`.trim(), p.category);
+    saveState();
+    showToast('تم حذف التصريح');
+    renderPermits();
+  }
+
+  function renderPermits() {
+    const total = permits.length;
+    const expCount = permits.filter(p => isExpired(p.expiry)).length;
+    document.getElementById('statTotal').textContent = total;
+    document.getElementById('statActive').textContent = total - expCount;
+    document.getElementById('statExpired').textContent = expCount;
+
+    const q = normalizeText(document.getElementById('searchInput').value);
+    const filtered = permits.filter(p => {
+      if (activeFilter === 'expired' && !isExpired(p.expiry)) return false;
+      if (activeFilter !== 'all' && activeFilter !== 'expired' && p.section !== activeFilter) return false;
+      if (!q) return true;
+      const haystack = normalizeText(`${p.num}${p.letters}${p.letters}${p.num}${p.category}${p.note}${p.sender}${p.section}`);
+      return haystack.includes(q);
+    });
+
+    document.getElementById('resultsCount').textContent = `عدد النتائج: ${filtered.length}`;
+    const list = document.getElementById('permitsList');
+    if (filtered.length === 0) {
+      list.innerHTML = `<div class="card" style="text-align:center; color:var(--muted);">لا يوجد تصريح مطابق للبحث</div>`;
+      return;
+    }
+
+    list.innerHTML = filtered.map(p => {
+      const exp = isExpired(p.expiry);
+      const expiryLabel = p.expiry === 'open' ? 'إلى إشعار آخر' : `ينتهي: ${p.expiry}`;
+      return `
+        <div class="card ${exp ? 'expired-permit' : 'active-permit'}">
+          <div class="card-header">
+            <div class="plate-box">
+              <span>${p.num}</span>
+              <span>${p.letters}</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span class="status-badge ${exp ? 'status-exp' : 'status-ok'}">${exp ? 'منتهي' : 'ساري'}</span>
+              ${currentUser ? `<button class="btn btn-outline btn-sm" onclick="openEditModal(${p.id})">تعديل</button>` : ''}
+              ${currentUser ? `<button class="btn btn-danger btn-sm" onclick="deletePermit(${p.id})">حذف</button>` : ''}
+            </div>
+          </div>
+          <div style="font-weight:800; font-size:15px;">${p.category}</div>
+          ${p.serviceNote ? `<div class="service-note">📌 طريقة الخدمة: ${p.serviceNote}</div>` : ''}
+          <div class="meta">
+            <span>📅 ${expiryLabel}</span>
+            ${p.sender && p.sender !== '—' ? `<span>📲 المرسِل: ${p.sender}</span>` : ''}
+            ${p.note ? `<span>📝 ${p.note}</span>` : ''}
+            <span>🕒 ${p.createdAt}</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderLogs() {
+    const el = document.getElementById('logsList');
+    if (logs.length === 0) {
+      el.innerHTML = `<div style="color:var(--muted); font-size:13px;">لا توجد عمليات مسجلة بعد.</div>`;
+      return;
+    }
+    el.innerHTML = logs.map(l => {
+      const color = l.action === 'حذف' ? '#f87171' : (l.action.includes('تعديل') ? '#fbbf24' : '#34d399');
+      return `
+        <div class="log-item">
+          <div>
+            <strong style="color:${color}">${l.action}</strong>
+            — <span>${l.user}</span> — <code>${l.plate}</code>
+            <div style="font-size:11px; color:var(--muted);">${l.details}</div>
+          </div>
+          <div style="font-size:11px; color:var(--muted); white-space:nowrap;">${l.time}</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderStaff() {
+    const el = document.getElementById('staffList');
+    el.innerHTML = staffList.map(s => `
+      <div class="staff-item">
+        <div>
+          <strong>${s.name}</strong>
+          <span class="badge-role ${s.role === 'admin' ? 'admin' : 'staff'}" style="margin-right:6px;">
+            ${s.role === 'admin' ? 'مدير' : 'مشرف'}
+          </span>
+          <span style="font-size:11px; color:${s.active ? 'var(--success)' : 'var(--danger)'}; margin-right:6px;">
+            ${s.active ? 'نشط' : 'موقوف'}
+          </span>
+          <div style="font-size:12px; color:var(--muted);">PIN: <code>${s.pin}</code></div>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn btn-outline btn-sm" onclick="changeStaffPin(${s.id})">تغيير PIN</button>
+          <button class="btn ${s.active ? 'btn-warning' : 'btn-success'} btn-sm" onclick="toggleStaffActive(${s.id})">
+            ${s.active ? 'إيقاف' : 'تفعيل'}
+          </button>
+          ${s.id !== currentUser?.id ? `<button class="btn btn-danger btn-sm" onclick="deleteStaff(${s.id})">حذف</button>` : ''}
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function addStaff() {
+    const name = document.getElementById('newStaffName').value.trim();
+    const pin = document.getElementById('newStaffPin').value.trim();
+    const role = document.getElementById('newStaffRole').value;
+    if (!name || !pin) return alert('الرجاء إدخال الاسم والرمز السري');
+    if (staffList.some(s => s.pin === pin)) return alert('هذا الرمز السري مستخدم مسبقاً لمشرف آخر');
+    staffList.push({ id: Date.now(), name, pin, role, active: true });
+    addLog('إضافة مشرف', name, role === 'admin' ? 'مدير نظام' : 'مشرف');
+    document.getElementById('newStaffName').value = '';
+    document.getElementById('newStaffPin').value = '';
+    saveState();
+    renderStaff();
+    showToast('تمت إضافة المشرف');
+  }
+
+  function changeStaffPin(id) {
+    const s = staffList.find(x => x.id === id);
+    if (!s) return;
+    const newPin = prompt(`أدخل الرمز السري الجديد لـ ${s.name}:`, s.pin);
+    if (!newPin || newPin.trim() === '') return;
+    if (staffList.some(x => x.id !== id && x.pin === newPin.trim())) return alert('الرمز السري مستخدم مسبقاً');
+    s.pin = newPin.trim();
+    addLog('تعديل مشرف', s.name, 'تم تغيير الرمز السري');
+    saveState();
+    renderStaff();
+    showToast('تم تغيير الرمز السري');
+  }
+
+  function toggleStaffActive(id) {
+    const s = staffList.find(x => x.id === id);
+    if (!s) return;
+    if (s.id === currentUser.id) return alert('لا يمكنك إيقاف حسابك الحالي');
+    s.active = !s.active;
+    addLog('تعديل مشرف', s.name, s.active ? 'تفعيل الحساب' : 'إيقاف الحساب');
+    saveState();
+    renderStaff();
+  }
+
+  function deleteStaff(id) {
+    const s = staffList.find(x => x.id === id);
+    if (!s || s.id === currentUser.id) return;
+    if (!confirm(`هل تريد حذف المشرف ${s.name}؟`)) return;
+    staffList = staffList.filter(x => x.id !== id);
+    addLog('حذف مشرف', s.name, 'إزالة من قائمة المشرفين');
+    saveState();
+    renderStaff();
+  }
+
+  function handleAuthClick() {
+    if (currentUser) {
+      currentUser = null;
+      updateAuthUI();
+      showToast('تم تسجيل الخروج');
+      return;
+    }
+    document.getElementById('loginModal').classList.remove('hidden');
+    document.getElementById('pinInput').value = '';
+    document.getElementById('pinInput').focus();
+  }
+
+  function closeLoginModal() {
+    document.getElementById('loginModal').classList.add('hidden');
+  }
+
+  function verifyPin() {
+    const pin = document.getElementById('pinInput').value.trim();
+    const user = staffList.find(s => s.pin === pin && s.active);
+    if (user) {
+      currentUser = user;
+      closeLoginModal();
+      updateAuthUI();
+      showToast(`أهلاً ${user.name}`);
+    } else {
+      alert('الرمز السري غير صحيح أو الحساب موقوف');
+    }
+  }
+
+  function updateAuthUI() {
+    const badge = document.getElementById('roleBadge');
+    const btn = document.getElementById('authBtn');
+    const tabAdd = document.getElementById('tabAdd');
+    const tabLogs = document.getElementById('tabLogs');
+    const tabStaff = document.getElementById('tabStaff');
+
+    if (currentUser) {
+      badge.textContent = `${currentUser.role === 'admin' ? 'مدير' : 'مشرف'}: ${currentUser.name}`;
+      badge.className = `badge-role ${currentUser.role === 'admin' ? 'admin' : 'staff'}`;
+      btn.textContent = 'خروج';
+      tabAdd.classList.remove('hidden');
+      tabLogs.classList.remove('hidden');
+      tabStaff.classList.toggle('hidden', currentUser.role !== 'admin');
+    } else {
+      badge.textContent = 'وضع البحث فقط';
+      badge.className = 'badge-role';
+      btn.textContent = 'دخول';
+      tabAdd.classList.add('hidden');
+      tabLogs.classList.add('hidden');
+      tabStaff.classList.add('hidden');
+      switchTab('search');
+    }
+    renderPermits();
+  }
+
+  function exportCSV() {
+    const headers = ['الأرقام','الحروف','القسم','الفئة','الانتهاء','المرسل','ملاحظة','أضيف بواسطة','تاريخ الإضافة'];
+    const rows = permits.map(p => [p.num, p.letters, p.section, p.category, p.expiry, p.sender, p.note, p.addedBy, p.createdAt]);
+    const csv = '﻿' + [headers, ...rows].map(r => r.map(v => `"${String(v||'').replace(/"/g,'""')}"`).join(',')).join('
+');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'permits_backup.csv';
+    a.click();
+  }
+
+  function exportJSON() {
+    const data = { permits, logs, staffList };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'permits_backup.json';
+    a.click();
+  }
+
+  function importJSON(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(reader.result);
+        if (Array.isArray(data.permits)) permits = data.permits;
+        if (Array.isArray(data.logs)) logs = data.logs;
+        if (Array.isArray(data.staffList)) staffList = data.staffList;
+        saveState();
+        renderPermits();
+        showToast('تم استيراد النسخة الاحتياطية');
+      } catch {
+        alert('ملف النسخة الاحتياطية غير صالح');
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  updateSubCategories();
+  renderPermits();
+</script>
+</body>
+</html>
