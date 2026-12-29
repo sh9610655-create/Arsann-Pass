@@ -73,6 +73,7 @@
   <div>
     <h1>تصاريح المواقف - برج الساعة</h1>
     <small>البحث المباشر للجميع • الإدارة برمز PIN</small>
+    <small id="syncStatus" role="status">جار الاتصال بالمزامنة...</small>
   </div>
   <div style="display:flex; align-items:center; gap:6px;">
     <span id="roleBadge" class="badge-role">وضع البحث فقط</span>
@@ -226,6 +227,7 @@
     { id: 3, num: '8108', letters: 'LRB', section: 'دروب أوف', category: 'كوستر 30 دقيقة', serviceNote: 'الحد الأقصى 30 دقيقة', expiry: 'open', sender: '—', note: '', addedBy: 'رامي العشبي', createdAt: '2026-12-28 20:10' },
     { id: 4, num: '3057', letters: 'TA', section: 'دروب أوف', category: 'تحميل وتنزيل تذاكر (ساعتين مجانية)', serviceNote: 'مجانية لمدة ساعتين', expiry: 'open', sender: '—', note: '', addedBy: 'أحمد محمد فال', createdAt: '2026-12-28 20:15' }
   ];
+  let cloudReady = false;
   let staffList = JSON.parse(localStorage.getItem('permits_staff_v4') || 'null') || DEFAULT_STAFF;
   let permits = JSON.parse(localStorage.getItem('permits_db_v4') || 'null') || INITIAL_PERMITS;
   let logs = JSON.parse(localStorage.getItem('permits_logs_v4') || '[]');
@@ -243,11 +245,39 @@
     return `${value.year}-${value.month}-${value.day}`;
   }
 
-  function saveState() {
+  function persistLocalState() {
     localStorage.setItem('permits_staff_v4', JSON.stringify(staffList));
     localStorage.setItem('permits_db_v4', JSON.stringify(permits));
     localStorage.setItem('permits_logs_v4', JSON.stringify(logs));
   }
+  function saveState() {
+    persistLocalState();
+    if (cloudReady && window.saveSharedState) window.saveSharedState({ staffList, permits, logs });
+  }
+  function applySharedState(state) {
+    staffList = Array.isArray(state.staffList) ? state.staffList : DEFAULT_STAFF;
+    permits = Array.isArray(state.permits) ? state.permits : INITIAL_PERMITS;
+    logs = Array.isArray(state.logs) ? state.logs : [];
+    cloudReady = true;
+    persistLocalState();
+    if (currentUser) {
+      currentUser = staffList.find(s => s.id === currentUser.id && s.active) || null;
+      updateAuthUI();
+    } else {
+      renderPermits();
+    }
+    renderLogs();
+    document.getElementById('syncStatus').textContent = 'متصل - البيانات مشتركة';
+  }
+  function setSyncStatus(message) {
+    document.getElementById('syncStatus').textContent = message;
+  }
+  function getSharedState() {
+    return { staffList, permits, logs };
+  }
+  window.applySharedState = applySharedState;
+  window.setSyncStatus = setSyncStatus;
+  window.getSharedState = getSharedState;
   function showToast(msg) {
     const t = document.getElementById('toast'); t.textContent = msg; t.classList.remove('hidden');
     setTimeout(() => t.classList.add('hidden'), 2200);
@@ -300,6 +330,7 @@
     return formatSaudiDate(date);
   }
   function addPermit() {
+    if (!cloudReady) return showToast('انتظر اتصال المزامنة');
     const num = document.getElementById('plateNum').value.trim();
     const letters = document.getElementById('plateLetters').value.trim();
     if (!num) return alert('أدخل أرقام اللوحة');
@@ -316,6 +347,7 @@
     showToast('تم الحفظ'); renderPermits();
   }
   function bulkAdd() {
+    if (!cloudReady) return showToast('انتظر اتصال المزامنة');
     const lines = document.getElementById('bulkInput').value.split('\n').map(l => l.trim()).filter(Boolean);
     if (!lines.length) return;
     const sec = document.getElementById('mainSection').value;
@@ -346,6 +378,7 @@
     document.getElementById('editExpiry').value = formatSaudiDate(d);
   }
   function saveEditPermit() {
+    if (!cloudReady) return showToast('انتظر اتصال المزامنة');
     const p = permits.find(x => x.id === Number(document.getElementById('editPermitId').value)); if (!p) return;
     p.expiry = document.getElementById('editExpiry').value || 'open';
     p.note = document.getElementById('editNote').value.trim();
@@ -353,6 +386,7 @@
     closeEditModal(); renderPermits(); showToast('تم التحديث');
   }
   function deletePermit(id) {
+    if (!cloudReady) return showToast('انتظر اتصال المزامنة');
     const p = permits.find(x => x.id === id);
     if (!p || !confirm('حذف اللوحة ' + p.num + '?')) return;
     permits = permits.filter(x => x.id !== id);
@@ -396,21 +430,25 @@
     document.getElementById('staffList').innerHTML = staffList.map(s => `<div class="staff-item"><div><strong>${s.name}</strong> (${s.role === 'admin' ? 'مدير' : 'مشرف'}) — PIN: <code>${s.pin}</code></div><div style="display:flex; gap:6px;"><button class="btn btn-outline btn-sm" onclick="changeStaffPin(${s.id})">تغيير PIN</button><button class="btn btn-warning btn-sm" onclick="toggleStaffActive(${s.id})">${s.active ? 'إيقاف' : 'تفعيل'}</button>${s.id !== currentUser?.id ? `<button class="btn btn-danger btn-sm" onclick="deleteStaff(${s.id})">حذف</button>` : ''}</div></div>`).join('');
   }
   function addStaff() {
+    if (!cloudReady) return showToast('انتظر اتصال المزامنة');
     const name = document.getElementById('newStaffName').value.trim(), pin = document.getElementById('newStaffPin').value.trim(), role = document.getElementById('newStaffRole').value;
     if (!name || !pin) return alert('أدخل الاسم والرمز');
     staffList.push({ id: Date.now(), name, pin, role, active: true });
     addLog('إضافة مشرف', name, role); saveState(); renderStaff(); showToast('تمت الإضافة');
   }
   function changeStaffPin(id) {
+    if (!cloudReady) return showToast('انتظر اتصال المزامنة');
     const s = staffList.find(x => x.id === id); if (!s) return;
     const np = prompt('الرمز الجديد لـ ' + s.name, s.pin); if (!np) return;
     s.pin = np.trim(); addLog('تغيير PIN', s.name, ''); saveState(); renderStaff();
   }
   function toggleStaffActive(id) {
+    if (!cloudReady) return showToast('انتظر اتصال المزامنة');
     const s = staffList.find(x => x.id === id); if (!s || s.id === currentUser.id) return;
     s.active = !s.active; addLog('حالة مشرف', s.name, s.active ? 'نشط' : 'موقوف'); saveState(); renderStaff();
   }
   function deleteStaff(id) {
+    if (!cloudReady) return showToast('انتظر اتصال المزامنة');
     const s = staffList.find(x => x.id === id); if (!s || s.id === currentUser.id) return;
     staffList = staffList.filter(x => x.id !== id); addLog('حذف مشرف', s.name, ''); saveState(); renderStaff();
   }
@@ -421,6 +459,7 @@
   }
   function closeLoginModal() { document.getElementById('loginModal').classList.add('hidden'); }
   function verifyPin() {
+    if (!cloudReady) return showToast('انتظر اتصال المزامنة');
     const pin = document.getElementById('pinInput').value.trim();
     const u = staffList.find(s => s.pin === pin && s.active);
     if (!u) return alert('الرمز غير صحيح');
@@ -469,6 +508,7 @@
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'permits.json'; a.click();
   }
   function importJSON(e) {
+    if (!cloudReady) return showToast('انتظر اتصال المزامنة');
     const f = e.target.files[0]; if (!f) return;
     const r = new FileReader();
     r.onload = () => { const d = JSON.parse(r.result); permits = d.permits || permits; logs = d.logs || logs; staffList = d.staffList || staffList; saveState(); renderPermits(); showToast('تم الاستيراد'); };
@@ -482,7 +522,8 @@
 
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
-  import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-analytics.js";
+  import { getAnalytics, isSupported } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-analytics.js";
+  import { getFirestore, doc, onSnapshot, runTransaction, setDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
   const firebaseConfig = {
     apiKey: "AIzaSyD5bRKch34E4R64IO92Ze-fnkC2YRLmjdA",
@@ -495,7 +536,47 @@
   };
 
   const app = initializeApp(firebaseConfig);
-  getAnalytics(app);
+  isSupported().then(supported => {
+    if (supported) getAnalytics(app);
+  }).catch(error => console.error("Firebase Analytics unavailable:", error));
+  const db = getFirestore(app);
+  const stateRef = doc(db, "shared", "appState");
+  let creatingInitialState = false;
+  let writeQueue = Promise.resolve();
+
+  window.saveSharedState = state => {
+    const snapshot = JSON.parse(JSON.stringify(state));
+    writeQueue = writeQueue.then(() => setDoc(stateRef, snapshot)).then(() => {
+      window.setSyncStatus("متصل - البيانات مشتركة");
+    }).catch(error => {
+      console.error("Firebase sync failed:", error);
+      window.setSyncStatus("تعذر حفظ التحديث - تحقق من الاتصال");
+      window.showToast?.("تعذر حفظ التحديث في السحابة");
+    });
+  };
+
+  onSnapshot(stateRef, snapshot => {
+    if (snapshot.exists()) {
+      window.applySharedState(snapshot.data());
+      return;
+    }
+    if (creatingInitialState) return;
+    creatingInitialState = true;
+    runTransaction(db, async transaction => {
+      const current = await transaction.get(stateRef);
+      if (!current.exists()) transaction.set(stateRef, window.getSharedState());
+    }).catch(error => {
+      console.error("Firebase initialization failed:", error);
+      window.setSyncStatus("تعذر الاتصال بالسحابة");
+      window.showToast?.("تعذر تحميل البيانات المشتركة");
+    }).finally(() => {
+      creatingInitialState = false;
+    });
+  }, error => {
+    console.error("Firebase subscription failed:", error);
+    window.setSyncStatus("غير متصل - تعذر تحميل البيانات");
+    window.showToast?.("تعذر الاتصال بقاعدة البيانات");
+  });
 </script>
 </body>
 </html>
