@@ -479,5 +479,23 @@
   updateLiveDateTime();
   setInterval(updateLiveDateTime, 1000);
 </script>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
+  import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-analytics.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyD5bRKch34E4R64IO92Ze-fnkC2YRLmjdA",
+    authDomain: "arsann-pass.firebaseapp.com",
+    projectId: "arsann-pass",
+    storageBucket: "arsann-pass.firebasestorage.app",
+    messagingSenderId: "708344730844",
+    appId: "1:708344730844:web:f0842a4f34eea34e3b5019",
+    measurementId: "G-ZP3FTGZSK3"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  getAnalytics(app);
+</script>
 </body>
 </html>
